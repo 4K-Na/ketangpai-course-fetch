@@ -17,7 +17,7 @@
 ## 快速开始
 
 ```bash
-git clone <this repo>
+git clone https://github.com/4K-Na/ketangpai-course-fetch.git
 cd ketangpai-course-fetch
 
 # 1) 填入你的登录 token（见下）
@@ -59,3 +59,4 @@ JSON.parse(localStorage.getItem('userInfo')).token
 ## License
 
 MIT
+
