@@ -1,0 +1,15 @@
+# 登录凭证，绝不入库
+kt-token.txt
+*.token
+.env
+
+# 运行时产物
+scan-result.json
+_download-report.json
+_download清单.json
+*.log
+node_modules/
+
+# 下载内容
+out/
+downloads/
