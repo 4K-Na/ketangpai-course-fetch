@@ -1,15 +1,26 @@
-# 登录凭证，绝不入库
+# 登录凭证与账号存档，绝不入库
 kt-token.txt
+kt-users/
 *.token
 .env
 
 # 运行时产物
 scan-result.json
 _download-report.json
-_download清单.json
 *.log
 node_modules/
+tmp/
+preview-*/
+fuji-tests/
+fuji-answers/
+fuji-text/
+docx-check*.json
 
-# 下载内容
+# 下载与生成内容
 out/
 downloads/
+*.zip
+*.docx
+*.ppsx
+*.pptx
+*.pdf
