@@ -1,8 +1,10 @@
-import fs from 'node:fs';
-const TK=fs.readFileSync('kt-token.txt','utf8').trim();
-const B='https://ktopenapi.jmu.edu.cn';
-const H={token:TK,'Content-Type':'application/json'};
-let courses=[];
+// scan-all.mjs — 平台结构自检：全课程 × 全栏目扫描，输出 scan-result.json
+// 用于平台改版后对比栏目分布与字段形态变化。
+// 基础地址与 token 解析复用 lib/api.mjs（支持 KT_API_BASE / KT_TOKEN）。
+import { BASE as B, findToken } from './lib/api.mjs';
+const TK = findToken(process.cwd());
+const H = { token: TK, 'Content-Type': 'application/json' };
+let courses = [];
 for(const u of [`${B}/TestpaperApi/importlist?courserole=0&token=${TK}`,`${B}/CourseApi/semesterCourseList?courserole=0&token=${TK}`,`${B}/LetterApi/getCourseList?courserole=0&token=${TK}`]){
   try{ const r=await fetch(u,{headers:{token:TK}}); const j=await r.json(); const d=j?.data;
     const arr=d?.lists||(Array.isArray(d)?d:d?.list)||[];

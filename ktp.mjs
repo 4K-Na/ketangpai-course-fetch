@@ -1,15 +1,15 @@
 #!/usr/bin/env node
-// ktp.mjs — 课堂派（kt.jmu.edu.cn / ketangpai）课程资料与试卷工具  v3
+// ktp.mjs — 课堂派课程资料与试卷工具  v3
 //
 //  课程资料：courses / list / pull / zip
 //  账号：    token / who / users / use / logout
 //  试卷：    tests / fetch / answer / verify / handup
 //
-// 设计约定（都是踩过坑才写下来的，别改回去）：
-//   - 写接口返回 code:10000 不代表生效，一律回读 doSubjectList.myanswer 校验。
-//   - 答案按 subjectid 绑定；题序随机(isrand=1)时 lists 下标每次都可能不同。
-//   - saveAnswer 必须带 reqtimestamp，缺了会被静默丢弃。
-//   - 交卷不可逆，默认只在显式 --yes 时执行。
+// 接口约束（实现须遵守）：
+//   - 写接口返回 code:10000 仅表示请求被受理，需回读 doSubjectList.myanswer 确认。
+//   - 答案以 subjectid 为唯一标识；题序随机(isrand=1)时 lists 下标不稳定。
+//   - saveAnswer 需要当前时间戳 reqtimestamp。
+//   - 交卷不可逆，仅在显式 --yes 时执行。
 
 import fs from 'node:fs';
 import path from 'node:path';
@@ -395,6 +395,7 @@ function parseArgs(argv) {
 }
 
 const HELP = `课堂派工具 v3
+  环境变量: KT_API_BASE / KT_WEB_BASE（私有部署地址，默认 jmu 示例）、KT_TOKEN（登录 token）
   课程资料
     node ktp.mjs courses
     node ktp.mjs list   <courseid> [ct...]
