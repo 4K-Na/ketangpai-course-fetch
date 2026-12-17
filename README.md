@@ -69,6 +69,10 @@ node ktp.mjs handup <testpaperid> --yes          # 交卷（不可逆）
 4. **写接口仅凭 header `token` 鉴权**，不依赖 cookie；但浏览器页面的登录态依赖 cookie，二者需分别处理。
 5. **附件直链为带 `expires` 的签名地址**，需即时下载，不可缓存复用。
 6. **交卷不可逆**。`handup` 默认拒绝执行，需显式 `--yes`。
+7. **交卷后逐题得分可读**：`doSubjectList` 每题带 `myscore` 与 `myscoreShow`，求和即本卷得分；`getScoreStat`、`ReviewTestpaperApi/lists` 学生身份无权限。标准答案在 `viewanswer` 到期前不公开。
+8. **判断题的答案也是选项 id**（"对/错"各一个 id），不是文字；题型与答案写法的对照见 `SKILL.md` 7.3。
+9. **同一 `testpaperid` 的题库跨账号一致**（`subjectid` 不变，题序随机），答案可按 `subjectid` 复用；复用前须剔除已判错（`myscore < score`）的题，否则会重犯同样的错。
+10. **批量保存节奏**：题间 1.2–2.5 s、卷间 2 s 较稳；几百题的卷子不要用 120 ms 连发。
 
 ## 产物目录
 
@@ -93,9 +97,11 @@ kt-users/current.json   当前账号指针
 }
 ```
 
+- 判断：选项 `id` 字符串（"对"或"错"对应的 id，不是文字）
 - 单选：选项 `id` 字符串
 - 多选：多个 `id` 以 `|` 连接
-- 填空 / 简答 / 文件题：HTML 片段，如 `<p>答案</p>`，多段使用多个 `<p>`
+- 填空：整题一个 HTML 片段，多个空用 `；` 或换行分隔
+- 简答 / 文件题：HTML 片段，如 `<p>答案</p>`，多段使用多个 `<p>`
 
 `Q<序号>` 键依赖题面顺序，跨会话使用时需配 `--list=<fetch 导出的题面.json>`；也可直接用 `subjectid` 作键，不受题序影响。
 

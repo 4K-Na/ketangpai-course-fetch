@@ -85,7 +85,7 @@ POST /TestpaperApi/doSubjectList
 
 | 字段 | 说明 |
 |---|---|
-| `lists[]` | 题目数组，每项含 `id`(subjectid)、`title`、`type`、`score`、`options[]`、`myanswer` |
+| `lists[]` | 题目数组，每项含 `id`(subjectid)、`title`、`type`、`score`、`options[]`、`myanswer`、`myscore`（逐题得分）、`myscoreShow` |
 | `testpaper` | 试卷设置：`timelength`、`begintime`、`endtime`、`isrand`、`randoption`、`over`、`countDown` |
 | `handupState` | 交卷状态：`0` 未交，`1`/`2` 已提交 |
 | `remainTimes` | 剩余时间（秒） |
@@ -111,9 +111,12 @@ POST /TestpaperApi/saveAnswer
 
 | 题型 | 格式 |
 |---|---|
-| 单选 / 判断 | 选项 `id` 字符串 |
+| 判断 / 单选 | 选项 `id` 字符串（判断题为"对"或"错"对应的 id） |
 | 多选 | 多个选项 `id` 以 `|` 连接 |
-| 填空 / 简答 / 文件题 | HTML 片段，如 `<p>答案</p>`，多段使用多个 `<p>` |
+| 填空 | 整题一个 HTML 片段，多个空用 `；` 或换行分隔 |
+| 简答 / 文件题 | HTML 片段，如 `<p>答案</p>`，多段使用多个 `<p>`；多个自然段用多个 `<p>` |
+
+注：`options[].status` 在 `viewanswer` 到期前恒为 0，不暴露正确选项；交卷后的逐题得分仍在 `doSubjectList` 的 `myscore` 中，求和即为卷面得分。
 
 ### 交卷
 

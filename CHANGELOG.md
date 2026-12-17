@@ -1,5 +1,23 @@
 # CHANGELOG
 
+## 3.1.0
+
+### 新增（SKILL.md 7.5–7.7、README、api-reference）
+
+- **判分与复盘**：交卷后 `doSubjectList` 每题带 `myscore` / `myscoreShow`，求和即卷面得分、可列出错题；`getScoreStat`、`ReviewTestpaperApi/lists` 学生身份仍无权限。注明 `options[].status` 不暴露标准答案、`viewanswer` 为时间戳。
+- **跨账号复用答案**：同一 `testpaperid` 的题库跨账号共享（`subjectid` 不变、题序随机）；复用前必须剔除 `myscore < score` 的已判错题，否则会重犯同样的错。
+- **混合题型答案格式**：判断题也用选项 id（"对/错"的 id），不是文字；填空整题一个 HTML 片段、多空用 `；` 分隔；简答多段用多个 `<p>`；补了 type→写法对照表。
+- **提交节奏**：批量默认题间 1.2–2.5 s、卷间 2 s；小卷可用 120 ms。
+- **平台异常**：题干与选项错配的题照答并指出；课件原文与平台判分冲突时记录冲突、优先查原题标准答案、不凭猜测改选项；题干可能混入 Word 样式垃圾字符串需清洗。
+- **按账号重扫**：同一门课不同账号可作答集合不同，切账号后必须重新 `tests`。
+- **CDP 细节**：`logout` 清完后需 `Page.reload`；`who` 需在站点域名下拉取；答题页路径 `#/class_testPreview`。
+
+### 修订
+
+- 「能力边界」：成绩从"未覆盖"改为"逐题得分可读（`myscore`）"；未覆盖项改为成绩汇总接口与标准答案回看。
+- `docs/capability-matrix.md`：测验作答补"判断"，新增"测验得分"行。
+- `docs/api-reference.md`：题目字段补 `myscore` / `myscoreShow`；答案格式表按题型细化。
+
 ## 3.0.0
 
 ### 修复

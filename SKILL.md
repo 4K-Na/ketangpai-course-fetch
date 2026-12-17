@@ -129,27 +129,78 @@ node ktp.mjs tests <courseid>
 | `handupState=1`/`2` | 已交卷（`rehandup` 为空表示未开放重做） |
 | `over=1` 或 `endtime` 已过 | 已结束 |
 
+**同一门课在不同账号下的可作答集合不同**（有的账号已交卷、有的还是空白），切换账号后必须重新 `tests` 扫描，不能沿用上一个账号的结果。
+
 ### 7.3 答案文件
 
 ```json
 { "courseid": "<COURSE_ID>", "answers": { "Q1": "<OPTION_ID>", "<SUBJECT_ID>": "<OPTION_ID>" } }
 ```
 
-- 单选：选项 `id` 字符串
-- 多选：多个 `id` 以 `|` 连接
-- 填空 / 简答 / 文件题：HTML 片段，如 `<p>答案</p>`，多段用多个 `<p>`
+一张卷子可以同时含多种题型，`answer` 的形态按 `type` 分派：
+
+| `type` | 题型 | `answer` 写法 |
+|---|---|---|
+| 1 | 判断 | 选项 `id` 字符串（"对"或"错"对应的那个 id），**不是**文字"对/错" |
+| 2 | 单选 | 选项 `id` 字符串 |
+| 3 | 多选 | 多个 `id` 以 `\|` 连接 |
+| 4 | 简答 | HTML 片段，多个自然段用多个 `<p>` |
+| 5 / 6 | 填空 | 整题一个 HTML 片段，多个空用 `；` 或换行分隔 |
+| 7 | 文件题 | 同简答，写 HTML 片段 |
+
+要点：
+
+- 判断/单选的选项顺序可能被随机（`randoption`），只能按 `id` 提交，不能按"A/B/C/D"位置。
+- 填空的多个空要按题干顺序写，判分按顺序对位。
+- 简答尽量分条、写清楚要点，便于人工或自动批阅。
 
 ### 7.4 保存、校验、交卷
 
 ```bash
-node ktp.mjs answer <tp> answers.json --courseid=<cid>   # 逐题间隔 120ms，失败重试 3 次，末尾回读
+node ktp.mjs answer <tp> answers.json --courseid=<cid>   # 逐题保存，失败重试 3 次，末尾回读
 node ktp.mjs verify <tp> answers.json --courseid=<cid> --list=<题面.json>
 node ktp.mjs handup <tp> --courseid=<cid> --yes
 ```
 
+**节奏**：批量保存默认题间 1.2–2.5 s、卷间停 2 s（`slow-answer.mjs <test.json> <answers.json> <gapMs>`）。小卷（<50 题）可用 120 ms；几百题的批量任务宁可慢，不要连发。
+
 - 交卷不可逆，未显式传 `--yes` 时不执行。
 - 交卷结果可通过 `getHandupState.handupstate`（0 → 1/2）与 `doSubmitStatus.dosubmit_status`（→ 3/4）确认。
-- 学生身份通常无法查询成绩（`getScoreStat` 返回 `30202`）；当 `viewanswer=0` 时交卷后也不展示答案。
+- `viewanswer` 是时间戳：未到期时即使已交卷也看不到正确答案。
+
+### 7.5 判分与复盘
+
+交卷后 **逐题得分可直接读**：`doSubjectList` 返回的每道题带 `myscore`（得分）与 `myscoreShow`，无需教师批阅接口。
+
+```js
+const s = await api.subjectList(tp, { courseid });
+const got = s.lists.reduce((a, q) => a + Number(q.myscore || 0), 0);   // 本卷得分
+const full = s.lists.reduce((a, q) => a + Number(q.score || 0), 0);    // 满分
+const wrong = s.lists.filter(q => Number(q.myscore) < Number(q.score)); // 错题
+```
+
+- 汇总数可与 `testpaperdetails` 的 `score` / `total_score` 对上。
+- `getScoreStat`、`ReviewTestpaperApi/lists` 学生身份返回 `30202`；不要用它们判断"没有成绩"。
+- **正确答案未公开**：`options[].status` 全为 0，`viewanswer` 未到期；只能知道"哪题错、我选了什么"，不能知道标准答案。
+- 错题清单建议固定输出为：`题干（截断）｜我选的选项文本｜myscore/score`，供用户复核。
+
+### 7.6 跨账号复用答案
+
+同一 `testpaperid` 的题库在各账号间共享：**`subjectid` 相同，题面顺序随机会变**。因此可以按 `subjectid` 把一份答案搬到另一个账号，但必须先做一次过滤：
+
+1. 用原账号拉 `doSubjectList`，取出 `myscore < score` 的 qid 集合（已判错的题）；
+2. 新账号拉题面，按 `subjectid` 求交集；
+3. **跳过已判错的 qid**，其余直接复用；
+4. 剩下的（判错题 + 未判分题）重新作答；
+5. 提交后回读校对，确认 0 缺答、0 不一致。
+
+直接把判错答案再交一遍，等于把同样的错题在新账号再错一次。已被判错但平台未公布标准答案时，不要凭猜测改选择题选项，应重新查课件/题库或标注"依据不足"交给用户决定。
+
+### 7.7 平台上的两类常见异常
+
+- **题干与选项错配**：个别题目的题干和选项分属不同题（例如题干问 A 概念，四个选项是 B 题的答案）。这种题按哪个选项都可能判错，做题时照常作答，并在交付里指出是哪一题、建议向教师反馈。
+- **课件与平台标准答案不一致**：照课件原文作答仍可能判错。判错后优先查公开题库的**原题答案**，查不到就记录"平台答案与课件冲突"，不要反复改。
+- 题干里可能混入 Word 样式垃圾字符串（`Normal 0 7.8 磅 ...`），匹配和显示前先清洗。
 
 ## 八、答案溯源
 
@@ -161,7 +212,9 @@ node ktp.mjs handup <tp> --courseid=<cid> --yes
 4. 编写答案文件，同时生成逐题依据清单（题号 → 答案 → 出处）；
 5. `answer` 保存后用 `verify` 反查。
 
-课件未覆盖的题目，应在依据清单中注明所依据的教材或权威资料。
+课件未覆盖的题目，应在依据清单中注明所依据的教材或权威资料；有歧义时优先找同一题库里的**原题标准答案**（公开题库、教材习题册），把"课件原文"与"标准答案"两行依据都记下来。
+
+若课件原文与平台判分结果冲突，在依据清单里如实标注（哪一题、课件怎么说、平台判错），不要为了迁就分数而改依据。
 
 ## 九、页面自动化
 
@@ -169,7 +222,9 @@ node ktp.mjs handup <tp> --courseid=<cid> --yes
 
 - Chrome 运行时会锁定 cookie 数据库文件，直接复制浏览器配置目录无法取得 cookie；缺失 cookie 时页面会跳转登录页。
 - 可行做法：以独立 `--user-data-dir` 启动 Chrome，通过 CDP `Network.setCookie` 将 `token` 写入站点域名（含接口域名与父域），再刷新页面。
-- 清除登录态（切换账号）：`node ktp.mjs logout`，即清空 cookie、`localStorage`、`sessionStorage` 后回到登录页。
+- 清除登录态（切换账号）：`node ktp.mjs logout`，即清空 cookie、`localStorage`、`sessionStorage` 后回到登录页；**清完后须再 `Page.reload` 一次**，否则页面可能仍停在旧状态。
+- `who` 读的是站点域名下的 `localStorage`；当前标签不在该域名时，先导航到 `/#/main` 再读。
+- 登录后从 `#/main` 进入测试答题页需要先点「继续答题」，答题页路径形如 `#/class_testPreview?testpaperid=...`。
 
 ### 9.2 点击与输入
 
@@ -196,13 +251,14 @@ node ktp.mjs handup <tp> --courseid=<cid> --yes
 
 ## 十一、能力边界
 
-**已覆盖**：课程 / 栏目 / 附件 / 公告读取与下载、文件头校验、打包；测验题面导出、全题型答案保存、回读校验、交卷；作业列表与正文读取；多账号凭据存档；CDP 身份读取与退出登录。
+**已覆盖**：课程 / 栏目 / 附件 / 公告读取与下载、文件头校验、打包；测验题面导出、全题型答案保存（判断/单选/多选/填空/简答/文件题）、回读校验、交卷；**交卷后逐题得分与错题清单读取（`myscore`）**；多账号凭据存档与答案复用；CDP 身份读取与退出登录。
 
 **未覆盖**：
 
 - 作业提交：`HomeworkApi/submitHomework` + `UploadApi/uploadV2`
 - 学习进度上报：`CoursewareLearnApi/startLearnStatusV2`、`watchTimeLogV2`
-- 成绩查询：`ReviewTestpaperApi/lists`、`TestpaperApi/getScoreStat`（学生身份无权限）
+- 成绩汇总接口：`ReviewTestpaperApi/lists`、`TestpaperApi/getScoreStat`（学生身份无权限；成绩请用 7.5 的逐题 `myscore` 求和）
+- 标准答案回看：`viewanswer` 未到期前 `options[].status` 不给正确选项
 - 互动答题（ct=3）、话题讨论（`topicDiscussApi/*`）
 - 签到（`ReviewTestpaperApi/createAttence`）、资源库、知识图谱、AI 审阅
 
