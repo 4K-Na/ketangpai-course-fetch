@@ -1,0 +1,17 @@
+{
+  "name": "ketangpai-course-fetch",
+  "version": "3.1.1",
+  "private": true,
+  "description": "课堂派课程资料下载与测验作答工具（通用框架）",
+  "type": "module",
+  "bin": {
+    "ktp": "ktp.mjs"
+  },
+  "scripts": {
+    "test": "node --test test/zip.test.mjs test/cli.test.mjs"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "license": "MIT"
+}

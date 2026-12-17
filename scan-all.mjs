@@ -1,6 +1,7 @@
 // scan-all.mjs — 平台结构自检：全课程 × 全栏目扫描，输出 scan-result.json
 // 用于平台改版后对比栏目分布与字段形态变化。
 // 基础地址与 token 解析复用 lib/api.mjs（支持 KT_API_BASE / KT_TOKEN）。
+import fs from 'node:fs';
 import { BASE as B, findToken } from './lib/api.mjs';
 const TK = findToken(process.cwd());
 const H = { token: TK, 'Content-Type': 'application/json' };

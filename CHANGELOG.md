@@ -1,5 +1,20 @@
 # CHANGELOG
 
+## 3.1.1
+
+### 修复（对照评审意见逐条）
+
+- **zip 不再绑定 PowerShell**：`zip` 子命令改为内置 ZIP 写入器 `lib/zip.mjs`（zlib + 手写 ZIP 结构，UTF-8 文件名标志 0x0800），Windows / Linux / macOS 走同一套代码，无外部进程依赖。
+- **`--gap` 真正生效**：`ktp.mjs answer` 默认题间改为 1200 ms，并新增 `--gap=<毫秒>` 参数（3.1.0 文档写了 1.2–2.5 s，但代码写死 120 ms 且未解析该参数）。SKILL 里引用的不存在的 `slow-answer.mjs` 已删掉，改为文档化参数。
+- **无 token 也能看帮助**：`ktp.mjs` 改为延迟取 token（Proxy），`node ktp.mjs`（空参）与 `zip` 不再因缺 token 抛错；`token` 子命令改为现取。
+- **CDP 补 `insertText(text)`**：`lib/cdp.mjs` 导出面补齐文档要求的文本输入封装。
+- **scan-all.mjs 补 `import fs`**：不再依赖"Node 22 全局 fs"这一隐性行为。
+- **文档一致性**：SKILL 接口表补 `doSubmitStatus`、`testpaperdetails`；`zip` 说明改为内置写入器；CHANGELOG 3.0.0 的 120 ms 标注为当时默认（现已是 1200 ms）。
+
+### 新增
+
+- 自动化测试：`node --test test/zip.test.mjs test/cli.test.mjs`（zip 读写与 UTF-8 名校验、无 token 显示帮助、无凭据 `zip` 子命令）。
+
 ## 3.1.0
 
 ### 新增（SKILL.md 7.5–7.7、README、api-reference）
@@ -7,7 +22,7 @@
 - **判分与复盘**：交卷后 `doSubjectList` 每题带 `myscore` / `myscoreShow`，求和即卷面得分、可列出错题；`getScoreStat`、`ReviewTestpaperApi/lists` 学生身份仍无权限。注明 `options[].status` 不暴露标准答案、`viewanswer` 为时间戳。
 - **跨账号复用答案**：同一 `testpaperid` 的题库跨账号共享（`subjectid` 不变、题序随机）；复用前必须剔除 `myscore < score` 的已判错题，否则会重犯同样的错。
 - **混合题型答案格式**：判断题也用选项 id（"对/错"的 id），不是文字；填空整题一个 HTML 片段、多空用 `；` 分隔；简答多段用多个 `<p>`；补了 type→写法对照表。
-- **提交节奏**：批量默认题间 1.2–2.5 s、卷间 2 s；小卷可用 120 ms。
+- **提交节奏**：文档写批量题间 1.2–2.5 s、卷间 2 s（代码默认值在 3.1.1 才改为 1200 ms，见上）。
 - **平台异常**：题干与选项错配的题照答并指出；课件原文与平台判分冲突时记录冲突、优先查原题标准答案、不凭猜测改选项；题干可能混入 Word 样式垃圾字符串需清洗。
 - **按账号重扫**：同一门课不同账号可作答集合不同，切账号后必须重新 `tests`。
 - **CDP 细节**：`logout` 清完后需 `Page.reload`；`who` 需在站点域名下拉取；答题页路径 `#/class_testPreview`。
@@ -30,7 +45,7 @@
 
 - `tests`：扫描测验栏目并按可作答 / 已交卷 / 已结束分类。
 - `fetch`：导出题面为 `.json` 与 `.md`（含每题选项 id）。
-- `answer`：批量保存答案，题间 120 ms，失败重试 3 次，结束后回读并报告空题号；未答满时退出码为 2。
+- `answer`：批量保存答案，题间 120 ms（3.1.1 起默认 1200 ms，可用 `--gap`），失败重试 3 次，结束后回读并报告空题号；未答满时退出码为 2。
 - `verify`：逐题输出「题干 → 已选选项文本」，标出空答及与答案文件不一致的题目。
 - `handup`：交卷，需显式 `--yes`，并回读 `handupState` 确认。
 - `who` / `users` / `use` / `logout`：多账号凭据存档、账号切换、浏览器登录态读取与清除。

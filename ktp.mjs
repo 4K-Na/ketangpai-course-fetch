@@ -13,16 +13,23 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
-import { spawnSync } from 'node:child_process';
 import {
   CT_NAME, DEFAULT_CT, findToken, makeClient, normAtt, normDir, stripHtml,
 } from './lib/api.mjs';
 import * as users from './lib/users.mjs';
 import { logout, readIdentity } from './lib/cdp.mjs';
+import { zipDirectory } from './lib/zip.mjs';
 
 const ROOT = process.cwd();
-const TK = findToken(ROOT);
-const api = makeClient(TK);
+
+// 延迟取 token：`node ktp.mjs`（看帮助）、`zip` 这类命令不需要 token，
+// 不能因为在模块顶层调 findToken 而在无 token 时直接抛错。
+let _api = null;
+function apiClient() {
+  if (!_api) _api = makeClient(findToken(ROOT));
+  return _api;
+}
+const api = new Proxy({}, { get: (_, key) => apiClient()[key] });
 
 const log = (...a) => console.log(...a);
 const num = v => (v === undefined || v === null || v === '' ? NaN : Number(v));
@@ -154,16 +161,11 @@ async function cmdPull(courseid, outDir, cts) {
 
 async function cmdZip(dir) {
   if (!dir) throw new Error('用法: node ktp.mjs zip <dir>');
-  const r = spawnSync('powershell', ['-NoProfile', '-Command', `
-Add-Type -AssemblyName System.IO.Compression.FileSystem
-$src='${dir.replace(/'/g, "''")}'
-$zip=$src.TrimEnd('\\')+'.zip'
-if(Test-Path $zip){Remove-Item $zip -Force}
-$enc=New-Object System.Text.UTF8Encoding($false)
-[System.IO.Compression.ZipFile]::CreateFromDirectory($src,$zip,[System.IO.Compression.CompressionLevel]::Optimal,$false,$enc)
-Write-Output ("zip: "+[math]::Round((Get-Item $zip).Length/1MB,2)+" MB")
-`], { stdio: 'inherit' });
-  if (r.status !== 0) throw new Error('打包失败（需要 Windows PowerShell + .NET ZipFile）');
+  if (!fs.existsSync(dir) || !fs.statSync(dir).isDirectory()) throw new Error(`目录不存在：${dir}`);
+  const out = path.resolve(dir).replace(/[\\/]+$/, '') + '.zip';
+  const r = zipDirectory(dir, out);
+  const mb = (r.bytes / 1048576).toFixed(2);
+  log(`zip: ${mb} MB（${r.files} 个文件 / ${r.dirs} 个目录）→ ${out}`);
 }
 
 // ───────────────────────── 账号 ─────────────────────────
@@ -311,7 +313,7 @@ async function cmdAnswer(testpaperid, answerFile, courseid, opts = {}) {
       if (!done) await new Promise(r => setTimeout(r, 400 * (attempt + 1)));
     }
     done ? result.ok.push(qid) : result.failed.push(qid);
-    await new Promise(r => setTimeout(r, opts.gap ?? 120));
+    await new Promise(r => setTimeout(r, opts.gap ?? 1200));
   }
 
   const after = await api.subjectList(testpaperid, { courseid: cid });
@@ -414,7 +416,8 @@ const HELP = `课堂派工具 v3
     node ktp.mjs verify <testpaperid> [answers.json]   逐题反查
     node ktp.mjs handup <testpaperid> --yes            交卷（不可逆）
 
-  可选：--courseid=xxx（试卷接口建议带上）、--list=<题面.json>（用 fetch 的顺序解析 Q<序号> 键）、--port=9333（CDP 端口）`;
+  可选：--courseid=xxx（试卷接口建议带上）、--list=<题面.json>（用 fetch 的顺序解析 Q<序号> 键）、
+        --gap=<毫秒>（answer 每题间隔，默认 1200）、--port=9333（CDP 端口）`;
 
 const { positional, flags } = parseArgs(process.argv.slice(2));
 const [cmd, a1, a2] = positional;
@@ -433,14 +436,14 @@ try {
     case 'list': await cmdList(a1, cts); break;
     case 'pull': await cmdPull(a1, a2, cts); break;
     case 'zip': await cmdZip(a1); break;
-    case 'token': log(TK); break;
+    case 'token': log(findToken(ROOT)); break;
     case 'who': await cmdWho(port); break;
     case 'users': cmdUsers(); break;
     case 'use': cmdUse(a1); break;
     case 'logout': await cmdLogout(port); break;
     case 'tests': await cmdTests(a1); break;
     case 'fetch': await cmdFetch(a1, a2, courseid); break;
-    case 'answer': await cmdAnswer(a1, a2, courseid, { listFile: flags.list }); break;
+    case 'answer': await cmdAnswer(a1, a2, courseid, { listFile: flags.list, gap: Number(flags.gap) || 1200 }); break;
     case 'verify': await cmdVerify(a1, a2, courseid, { listFile: flags.list }); break;
     case 'handup': await cmdHandup(a1, courseid, !!flags.yes); break;
     default: log(HELP);

@@ -57,7 +57,7 @@ node ktp.mjs verify <testpaperid> [answers.json] # 逐题反查已保存答案
 node ktp.mjs handup <testpaperid> --yes          # 交卷（不可逆）
 ```
 
-公共选项：`--courseid=<id>`（测验类命令建议一并传入）、`--list=<题面.json>`（按指定题面顺序解析 `Q<序号>` 键）、`--port=<port>`（CDP 端口，默认 9333）。
+公共选项：`--courseid=<id>`（测验类命令建议一并传入）、`--list=<题面.json>`（按指定题面顺序解析 `Q<序号>` 键）、`--gap=<毫秒>`（`answer` 每题间隔，默认 1200）、`--port=<port>`（CDP 端口，默认 9333）。
 
 ## 接口约束
 
@@ -109,17 +109,27 @@ kt-users/current.json   当前账号指针
 
 若要求答案可溯源，建议流程：`pull` 下载课件 → `bin/pdf2txt.py` 转文本 → 按题干关键词检索原文 → 编写 `answers.json` → `answer` 保存 → `verify` 反查。课件未被覆盖的题目应在答案文件旁注明依据来源。
 
+## 测试
+
+```bash
+node --test test/zip.test.mjs test/cli.test.mjs   # 或 npm test
+```
+
+覆盖：ZIP 写入/读取与 UTF-8 文件名（含中文）、无 token 时打印帮助不抛错、无凭据环境下 `zip` 子命令直接可用。
+
 ## 文件
 
 | 文件 | 说明 |
 |---|---|
 | `SKILL.md` | skill 定义与操作说明 |
-| `ktp.mjs` | 命令行入口 |
+| `ktp.mjs` | 命令行入口（延迟取 token，`node ktp.mjs` 无参看帮助） |
 | `lib/api.mjs` | 接口封装、字段归一化、HTML 清洗 |
 | `lib/users.mjs` | 多账号凭据存档 |
-| `lib/cdp.mjs` | CDP 客户端：读身份、点击、输入、抓请求、清登录态 |
+| `lib/cdp.mjs` | CDP 客户端：读身份、点击、`insertText` 输入、抓请求、清登录态 |
+| `lib/zip.mjs` | 零依赖 ZIP 写入器（zlib + 手写 ZIP 结构，跨平台） |
 | `bin/pdf2txt.py` | 课件转文本（PDF / PPTX） |
 | `scan-all.mjs` | 全课程全栏目扫描，用于平台改版后的结构对比 |
+| `test/` | `node --test` 冒烟测试 |
 | `docs/api-reference.md` | 接口与字段形态参考 |
 | `docs/capability-matrix.md` | 接口覆盖矩阵与缺口 |
 | `CHANGELOG.md` | 版本记录 |

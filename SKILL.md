@@ -84,6 +84,8 @@ node ktp.mjs handup <testpaperid> --yes          # 交卷
 | 保存答案 | `POST /TestpaperApi/saveAnswer`，body：`{testpaperid, courseid, subjectid, answer, reqtimestamp}` |
 | 交卷 | `POST /TestpaperApi/handup`，body：`{testpaperid, courseid, reqtimestamp}` |
 | 交卷状态 | `GET /TestpaperApi/getHandupState?testpaperid=&courserole=0` |
+| 提交状态 | `GET /TestpaperApi/doSubmitStatus?testpaperid=&courserole=0` → `data.dosubmit_status`（2/3/4 已提交） |
+| 试卷详情 | `GET /TestpaperApi/testpaperdetails?testpaperid=` → `data.testpaper.score`、`total_score` |
 | 作业正文 | `GET /HomeworkApi/getHandupHomework?homeworkid=&courseid=&courserole=0` → `data.homework.description` |
 | 附件下载 | `attachment[].url`（含 `sign`、`expires` 的签名地址） |
 
@@ -104,7 +106,7 @@ node ktp.mjs handup <testpaperid> --yes          # 交卷
 1. 附件地址为签名直链，需即时下载；过期后重新调用栏目接口获取。
 2. `allowdown=0`（教师关闭下载入口）不影响直链下载。
 3. 按扩展名核对文件头后再视为成功：pdf=`%PDF-`、docx/pptx/ppsx/xlsx/xlsm=`504b0304`、doc/ppt/xls=`d0cf11e0`、mp4=偏移 4 起 `ftyp`、mp3=`ID3` 或 `0xFF`、swf=`0x46/0x43/0x5A`、jpg=`ffd8`、exe=`MZ`；并比对 `orgin_size`。错误页会以 HTTP 200 返回。
-4. 打包使用 .NET `ZipFile.CreateFromDirectory(..., new UTF8Encoding($false))`，以保证中文文件名解压不乱码。
+4. 打包用 `node ktp.mjs zip <dir>`：内置 ZIP 写入器（`lib/zip.mjs`，zlib + 手写 ZIP 结构，UTF-8 文件名标志位 0x0800），不依赖 PowerShell 或系统 `zip` 命令，Windows / Linux / macOS 通用。
 5. 含大量视频的课程，先 `list` 确认体量再决定下载范围。
 
 ## 七、测验流程
@@ -162,7 +164,7 @@ node ktp.mjs verify <tp> answers.json --courseid=<cid> --list=<题面.json>
 node ktp.mjs handup <tp> --courseid=<cid> --yes
 ```
 
-**节奏**：批量保存默认题间 1.2–2.5 s、卷间停 2 s（`slow-answer.mjs <test.json> <answers.json> <gapMs>`）。小卷（<50 题）可用 120 ms；几百题的批量任务宁可慢，不要连发。
+**节奏**：`answer` 默认题间 1200 ms，可用 `--gap=<毫秒>` 调整（建议 1200–2500；小卷 <50 题可降到 200–300 ms，几百题的批量任务宁慢勿快）。卷与卷之间另留 2 s 左右。
 
 - 交卷不可逆，未显式传 `--yes` 时不执行。
 - 交卷结果可通过 `getHandupState.handupstate`（0 → 1/2）与 `doSubmitStatus.dosubmit_status`（→ 3/4）确认。
@@ -229,7 +231,14 @@ const wrong = s.lists.filter(q => Number(q.myscore) < Number(q.score)); // 错�
 ### 9.2 点击与输入
 
 - 部分前端框架的按钮不响应元素级 `click()`，应通过 CDP `Input.dispatchMouseEvent` 派发真实坐标点击；坐标取 `getBoundingClientRect()` 中心。
-- 中文文本输入使用 `Input.insertText`。
+- 中文文本输入使用 `Input.insertText`；`lib/cdp.mjs` 已封装为 `insertText(text)`：
+
+```js
+import { connect } from './lib/cdp.mjs';
+const cdp = await connect();          // 默认 9333
+await cdp.clickAt(x, y);              // 先把焦点点到可编辑区域
+await cdp.insertText('面向连接的虚电路服务');   // 中文直接输入
+```
 - 按钮定位可用 XPath：`document.evaluate("//*[contains(text(),'关键字')]", document, null, XPathResult.FIRST_ORDERED_NODE_TYPE, null)`。
 
 ### 9.3 抓取实际请求
